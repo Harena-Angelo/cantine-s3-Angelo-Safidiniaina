@@ -88,12 +88,16 @@ Cherchez une méthode avec `intdiv` ou avec `%` (le reste de la division), puis 
 
 ### Niveau 1
 
-1. 
-2. 
-3. 
+1. Parce que les contrôles du navigateur peuvent être contournés. PHP doit aussi vérifier les données avant de les enregistrer.
 
+2. Dans R4, avec `WHERE statut = 'confirmee'`. Si on oublie cette condition, les réservations annulées seront encore comptées et il semblera qu'il n'y a plus de places.
+
+3. Pour afficher les erreurs toujours dans le même ordre. Par exemple, si le nom est vide (R1) et la date invalide (R2), c'est R1 qui s'affiche.
 ### Niveau 2
 
-1. 
-2. 
-3. 
+
+1. On utilise des entiers pour éviter les erreurs de calcul avec les nombres à virgule. En PHP, `0.1 + 0.2 == 0.3` donne `false` à cause de la précision des nombres décimaux.
+
+2. On garde la réservation annulée pour conserver son historique. Si on la supprime, on perd la date de réservation et le montant du remboursement.
+
+3. On passe la date en paramètre pour contrôler les tests. Cela permet de refaire les mêmes tests à tout moment et d'obtenir toujours les mêmes résultats.
