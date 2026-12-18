@@ -27,6 +27,36 @@ Flight::route('GET /', function () {
 
 
 
+// T5 : calcul du montant (R5, R6, R7). Renvoie un entier en Ariary.
+function calculerMontant(PDO $pdo, string $menu, int $couverts, string $date_debut, string $date_fin, string $date_jour): int
+{
+    // Prix d'un couvert pour ce menu.
+    $stmt = $pdo->prepare("SELECT prix FROM menus WHERE code = ?");
+    $stmt->execute([$menu]);
+    $prix = (int) $stmt->fetchColumn();
+
+    // Nombre de jours de la période et nombre de repas.
+    $nbJours = intdiv(strtotime($date_fin) - strtotime($date_debut), 86400) + 1;
+    $repas = $couverts * $nbJours;
+
+    // Écart en jours entre la date du jour et le premier jour.
+    $ecart = intdiv(strtotime($date_debut) - strtotime($date_jour), 86400);
+
+    // R5 : prix de base, puis majoration express de 10 % si l'écart est de 2 à 4 jours.
+    $montant = $repas * $prix;
+    if ($ecart >= 2 && $ecart <= 4) {
+        $montant = $montant + intdiv($montant * 10, 100);
+    }
+
+    // R6 : remise de 10 % à partir de 100 repas (sur le montant après majoration).
+    if ($repas >= 100) {
+        $montant = $montant - intdiv($montant * 10, 100);
+    }
+
+    // R7 : arrondi à la centaine supérieure.
+    return intdiv($montant + 99, 100) * 100;
+}
+
 Flight::route('POST /reserver', function () {
 
     // 1. Récupérer les données du formulaire
@@ -202,7 +232,9 @@ Flight::route('POST /reserver', function () {
 
     } else {
 
-        // Aucune erreur : enregistrer la réservation
+        // Aucune erreur : calculer le montant (R5, R6, R7) puis enregistrer la réservation
+        $montant = calculerMontant($pdo, $menu, (int)$couverts, $date_debut, $date_fin, $date_jour);
+
         try {
 
             $sql = "INSERT INTO reservations
@@ -210,7 +242,7 @@ Flight::route('POST /reserver', function () {
                      date_fin, montant, date_reservation)
                     VALUES
                     (:client, :menu, :couverts, :date_debut,
-                     :date_fin, 0, :date_reservation)";
+                     :date_fin, :montant, :date_reservation)";
 
             $stmt = $pdo->prepare($sql);
 
@@ -220,10 +252,11 @@ Flight::route('POST /reserver', function () {
                 ':couverts' => (int)$couverts,
                 ':date_debut' => $date_debut,
                 ':date_fin' => $date_fin,
+                ':montant' => $montant,
                 ':date_reservation' => $date_jour
             ]);
 
-            $message = "Réservation enregistrée avec succès !";
+            $message = "Réservation enregistrée avec succès ! Montant : " . number_format($montant, 0, ',', ' ') . " Ar";
 
         } catch (Throwable $e) {
 
