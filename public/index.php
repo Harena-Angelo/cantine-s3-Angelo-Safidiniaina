@@ -15,19 +15,17 @@ Flight::route('GET /', function () {
     Flight::render('accueil', [
         'reservations' => $pdo->query('SELECT * FROM reservations ORDER BY date_debut, id')->fetchAll(),
         'menus' => $pdo->query('SELECT code, libelle, prix FROM menus ORDER BY prix')->fetchAll(),
-        'message' => null,        // texte affiché en haut de page
-        'type' => 'succes',       // 'succes' ou 'erreur'
-        'saisie' => [],           // valeurs à remettre dans le formulaire
+        'message' => null,
+        'type' => 'succes',
+        'saisie' => [],
         'dateJour' => '2026-03-02',
     ]);
 });
 
-// Vos routes sont à ajouter ici, avant Flight::start() (voir ENONCE.md).
+// =========================
+// T5 : calcul du montant (R5, R6, R7)
+// =========================
 
-
-
-
-// T5 : calcul du montant (R5, R6, R7). Renvoie un entier en Ariary.
 function calculerMontant(PDO $pdo, string $menu, int $couverts, string $date_debut, string $date_fin, string $date_jour): int
 {
     // Prix d'un couvert pour ce menu.
@@ -42,13 +40,14 @@ function calculerMontant(PDO $pdo, string $menu, int $couverts, string $date_deb
     // Écart en jours entre la date du jour et le premier jour.
     $ecart = intdiv(strtotime($date_debut) - strtotime($date_jour), 86400);
 
-    // R5 : prix de base, puis majoration express de 10 % si l'écart est de 2 à 4 jours.
+    // R5 : majoration de 10 % si l'écart est de 2 à 4 jours.
     $montant = $repas * $prix;
+
     if ($ecart >= 2 && $ecart <= 4) {
         $montant = $montant + intdiv($montant * 10, 100);
     }
 
-    // R6 : remise de 10 % à partir de 100 repas (sur le montant après majoration).
+    // R6 : remise de 10 % à partir de 100 repas.
     if ($repas >= 100) {
         $montant = $montant - intdiv($montant * 10, 100);
     }
@@ -56,6 +55,10 @@ function calculerMontant(PDO $pdo, string $menu, int $couverts, string $date_deb
     // R7 : arrondi à la centaine supérieure.
     return intdiv($montant + 99, 100) * 100;
 }
+
+// =========================
+// POST /reserver
+// =========================
 
 Flight::route('POST /reserver', function () {
 
@@ -77,22 +80,16 @@ Flight::route('POST /reserver', function () {
     $type = 'succes';
     $erreurs = [];
 
-    
     // =========================
     // R1 : Saisies correctes
     // =========================
 
-    // Enlever les espaces au début et à la fin du nom
     $client = trim($client);
 
-    // Vérifier que le nom contient entre 1 et 40 caractères
     if (mb_strlen($client, 'UTF-8') < 1 || mb_strlen($client, 'UTF-8') > 40) {
-
         $erreurs[] = "R1 : le nom du client doit contenir entre 1 et 40 caractères.";
-
     }
 
-    // Vérifier le nombre de couverts : entier entre 1 et 50
     if (count($erreurs) === 0) {
 
         if (
@@ -104,7 +101,6 @@ Flight::route('POST /reserver', function () {
         }
     }
 
-    // Vérifier si le menu existe dans la base
     if (count($erreurs) === 0) {
 
         $stmtMenu = $pdo->prepare(
@@ -118,12 +114,10 @@ Flight::route('POST /reserver', function () {
         }
     }
 
-
     // =========================
     // R2 : Dates correctes
     // =========================
 
-    // Fonction pour vérifier une date au format AAAA-MM-JJ
     $dateValide = function ($date) {
 
         $objetDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
@@ -132,67 +126,59 @@ Flight::route('POST /reserver', function () {
             && $objetDate->format('Y-m-d') === $date;
     };
 
-    // Vérifier les dates seulement si R1 est valide
     if (count($erreurs) === 0) {
 
-        // Vérifier la date de début
         if (!$dateValide($date_debut)) {
 
             $erreurs[] = "R2 : la date de début est invalide.";
 
-        }
-
-        // Vérifier la date de fin
-        elseif (!$dateValide($date_fin)) {
+        } elseif (!$dateValide($date_fin)) {
 
             $erreurs[] = "R2 : la date de fin est invalide.";
 
-        }
+        } else {
 
-        else {
-
-            // Vérifier que la fin n'est pas avant le début
             if ($date_fin < $date_debut) {
 
                 $erreurs[] = "R2 : la date de fin ne peut pas être avant la date de début.";
 
             } else {
 
-                // Calculer la durée de la réservation
                 $debut = new DateTimeImmutable($date_debut);
                 $fin = new DateTimeImmutable($date_fin);
 
                 $duree = $debut->diff($fin)->days + 1;
 
-                // Vérifier que la durée ne dépasse pas 5 jours
                 if ($duree > 5) {
-
                     $erreurs[] = "R2 : la durée de réservation ne doit pas dépasser 5 jours.";
-
                 }
             }
         }
     }
 
+    // =========================
+    // R3 : Délai de préparation
+    // =========================
 
-    // R3: delai de preparation 
+    if (count($erreurs) === 0) {
 
-     if (count($erreurs) === 0) {
-        // Écart en jours entre la date du jour (du formulaire) et le premier jour.
         $ecart = (int) (new DateTimeImmutable($date_jour))
             ->diff(new DateTimeImmutable($date_debut))
             ->format('%r%a');
- 
+
         if ($ecart < 2) {
             $erreurs[] = "R3 : le premier jour doit tomber au moins 2 jours après la date du jour.";
         }
     }
 
-
-    // R4: Dispnibilite 
+    // =========================
+    // R4 : Disponibilité
+    // =========================
 
     if (count($erreurs) === 0) {
-        $capacite = 120;   // couverts que la cuisine peut servir par jour
+
+        $capacite = 120;
+
         $stmtJour = $pdo->prepare(
             "SELECT COALESCE(SUM(couverts), 0)
              FROM reservations
@@ -200,23 +186,25 @@ Flight::route('POST /reserver', function () {
                AND date_debut <= :jour
                AND date_fin >= :jour"
         );
- 
-        // On passe en revue chaque jour de la période demandée.
+
         $jour = new DateTimeImmutable($date_debut);
         $dernierJour = new DateTimeImmutable($date_fin);
- 
+
         while ($jour <= $dernierJour) {
+
             $stmtJour->execute([':jour' => $jour->format('Y-m-d')]);
+
             $dejaReserves = (int) $stmtJour->fetchColumn();
- 
-            // Un seul jour en dépassement suffit pour refuser toute la demande.
+
             if ($dejaReserves + (int) $couverts > $capacite) {
+
                 $erreurs[] = "R4 : plus assez de places le " . $jour->format('Y-m-d')
                     . " (" . $dejaReserves . " couverts déjà réservés, maximum " . $capacite . " par jour).";
+
                 break;
             }
- 
-            $jour = $jour->modify('+1 day');   // jour suivant
+
+            $jour = $jour->modify('+1 day');
         }
     }
 
@@ -226,23 +214,21 @@ Flight::route('POST /reserver', function () {
 
     if (count($erreurs) > 0) {
 
-        // S'il y a des erreurs, ne pas enregistrer
-        $message = implode( $erreurs);
+        $message = $erreurs[0];
         $type = 'erreur';
 
     } else {
 
-        // Aucune erreur : calculer le montant (R5, R6, R7) puis enregistrer la réservation
         $montant = calculerMontant($pdo, $menu, (int)$couverts, $date_debut, $date_fin, $date_jour);
 
         try {
 
             $sql = "INSERT INTO reservations
                     (client, menu, couverts, date_debut,
-                     date_fin, montant, date_reservation)
+                     date_fin, montant, statut, date_reservation)
                     VALUES
                     (:client, :menu, :couverts, :date_debut,
-                     :date_fin, :montant, :date_reservation)";
+                     :date_fin, :montant, 'confirmee', :date_reservation)";
 
             $stmt = $pdo->prepare($sql);
 
@@ -262,7 +248,6 @@ Flight::route('POST /reserver', function () {
 
             $message = "Erreur lors de l'enregistrement : " . $e->getMessage();
             $type = 'erreur';
-
         }
     }
 
@@ -288,6 +273,131 @@ Flight::route('POST /reserver', function () {
         'message' => $message,
         'type' => $type,
         'saisie' => $donnees,
+        'dateJour' => $date_jour
+    ]);
+
+});
+
+// =========================
+// R8 : Annulation d'une réservation
+// =========================
+
+Flight::route('POST /annuler/@id', function ($id) {
+
+    // 1. Récupérer la date du jour
+    $donnees = Flight::request()->data->getData();
+    $date_jour = $donnees['date_jour'] ?? '';
+
+    // 2. Connexion à la base de données
+    $pdo = Database::connexion();
+
+    $message = '';
+    $type = 'erreur';
+
+    // 3. Vérifier si la réservation existe
+    $stmt = $pdo->prepare(
+        "SELECT * FROM reservations WHERE id = ?"
+    );
+
+    $stmt->execute([$id]);
+
+    $reservation = $stmt->fetch(PDO::FETCH_ASSOC);
+
+    if (!$reservation) {
+
+        $message = "R8 : réservation introuvable.";
+
+    } elseif ($reservation['statut'] !== 'confirmee') {
+
+        // 4. Vérifier si elle est déjà annulée
+        $message = "R8 : cette réservation est déjà annulée.";
+
+    } else {
+
+        // 5. Vérifier la date du jour
+        $date = DateTimeImmutable::createFromFormat('!Y-m-d', $date_jour);
+        $erreursDate = DateTimeImmutable::getLastErrors();
+
+        if (
+            $date === false
+            || ($erreursDate !== false &&
+                ($erreursDate['warning_count'] > 0 || $erreursDate['error_count'] > 0))
+            || $date->format('Y-m-d') !== $date_jour
+        ) {
+
+            $message = "R8 : date du jour invalide.";
+
+        } else {
+
+            // 6. Récupérer la date de début
+            $debut = new DateTimeImmutable($reservation['date_debut']);
+
+            // 7. Refuser si la réservation a déjà commencé
+            if ($debut < $date) {
+
+                $message = "R8 : cette réservation a déjà commencé.";
+
+            } else {
+
+                // 8. Calculer le nombre de jours restants
+                $joursRestants = $date->diff($debut)->days;
+
+                // 9. Calculer le remboursement
+                $montant = (int) $reservation['montant'];
+
+                if ($joursRestants >= 7) {
+
+                    $remboursement = $montant;
+
+                } elseif ($joursRestants >= 3) {
+
+                    $remboursement = (int) ($montant * 50 / 100);
+
+                } else {
+
+                    $remboursement = 0;
+                }
+
+                // 10. Enregistrer l'annulation
+                $stmt = $pdo->prepare(
+                    "UPDATE reservations
+                     SET statut = 'annulee',
+                         date_annulation = ?,
+                         remboursement = ?
+                     WHERE id = ?"
+                );
+
+                $stmt->execute([
+                    $date_jour,
+                    $remboursement,
+                    $id
+                ]);
+
+                $message = "Réservation annulée. Remboursement : "
+                    . number_format($remboursement, 0, ',', ' ')
+                    . " Ar.";
+
+                $type = 'succes';
+            }
+        }
+    }
+
+    // 11. Récupérer les données
+    $reservations = $pdo->query(
+        "SELECT * FROM reservations ORDER BY date_debut, id"
+    )->fetchAll();
+
+    $menus = $pdo->query(
+        "SELECT code, libelle, prix FROM menus ORDER BY prix"
+    )->fetchAll();
+
+    // 12. Afficher la page
+    Flight::render('accueil', [
+        'reservations' => $reservations,
+        'menus' => $menus,
+        'message' => $message,
+        'type' => $type,
+        'saisie' => [],
         'dateJour' => $date_jour
     ]);
 
