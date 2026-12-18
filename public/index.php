@@ -118,6 +118,52 @@ Flight::route('POST /reserver', function () {
         }
     }
 
+
+    // R3: delai de preparation 
+
+     if (count($erreurs) === 0) {
+        // Écart en jours entre la date du jour (du formulaire) et le premier jour.
+        $ecart = (int) (new DateTimeImmutable($date_jour))
+            ->diff(new DateTimeImmutable($date_debut))
+            ->format('%r%a');
+ 
+        if ($ecart < 2) {
+            $erreurs[] = "R3 : le premier jour doit tomber au moins 2 jours après la date du jour.";
+        }
+    }
+
+
+    // R4: Dispnibilite 
+
+    if (count($erreurs) === 0) {
+        $capacite = 120;   // couverts que la cuisine peut servir par jour
+        $stmtJour = $pdo->prepare(
+            "SELECT COALESCE(SUM(couverts), 0)
+             FROM reservations
+             WHERE statut = 'confirmee'
+               AND date_debut <= :jour
+               AND date_fin >= :jour"
+        );
+ 
+        // On passe en revue chaque jour de la période demandée.
+        $jour = new DateTimeImmutable($date_debut);
+        $dernierJour = new DateTimeImmutable($date_fin);
+ 
+        while ($jour <= $dernierJour) {
+            $stmtJour->execute([':jour' => $jour->format('Y-m-d')]);
+            $dejaReserves = (int) $stmtJour->fetchColumn();
+ 
+            // Un seul jour en dépassement suffit pour refuser toute la demande.
+            if ($dejaReserves + (int) $couverts > $capacite) {
+                $erreurs[] = "R4 : plus assez de places le " . $jour->format('Y-m-d')
+                    . " (" . $dejaReserves . " couverts déjà réservés, maximum " . $capacite . " par jour).";
+                break;
+            }
+ 
+            $jour = $jour->modify('+1 day');   // jour suivant
+        }
+    }
+
     // =========================
     // 3. Enregistrement
     // =========================
