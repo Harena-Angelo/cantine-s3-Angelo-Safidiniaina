@@ -47,74 +47,100 @@ Flight::route('POST /reserver', function () {
     $type = 'succes';
     $erreurs = [];
 
+    
     // =========================
-    // R1 : Validation des saisies
+    // R1 : Saisies correctes
     // =========================
 
-    // Vérifier le nom du client
-    if (trim($client) === '') {
-        $erreurs[] = "Le nom du client est obligatoire.";
+    // Enlever les espaces au début et à la fin du nom
+    $client = trim($client);
+
+    // Vérifier que le nom contient entre 1 et 40 caractères
+    if (mb_strlen($client, 'UTF-8') < 1 || mb_strlen($client, 'UTF-8') > 40) {
+
+        $erreurs[] = "R1 : le nom du client doit contenir entre 1 et 40 caractères.";
+
     }
 
-    // Vérifier le nombre de couverts
-    if (
-        filter_var($couverts, FILTER_VALIDATE_INT) === false
-        || (int)$couverts <= 0
-    ) {
-        $erreurs[] = "Le nombre de couverts doit être un entier positif.";
+    // Vérifier le nombre de couverts : entier entre 1 et 50
+    if (count($erreurs) === 0) {
+
+        if (
+            filter_var($couverts, FILTER_VALIDATE_INT) === false
+            || (int)$couverts < 1
+            || (int)$couverts > 50
+        ) {
+            $erreurs[] = "R1 : le nombre de couverts doit être un entier entre 1 et 50.";
+        }
     }
 
     // Vérifier si le menu existe dans la base
-    $stmtMenu = $pdo->prepare(
-        "SELECT COUNT(*) FROM menus WHERE code = ?"
-    );
+    if (count($erreurs) === 0) {
 
-    $stmtMenu->execute([$menu]);
+        $stmtMenu = $pdo->prepare(
+            "SELECT COUNT(*) FROM menus WHERE code = ?"
+        );
 
-    if ($stmtMenu->fetchColumn() == 0) {
-        $erreurs[] = "Le menu sélectionné n'existe pas.";
+        $stmtMenu->execute([$menu]);
+
+        if ($stmtMenu->fetchColumn() == 0) {
+            $erreurs[] = "R1 : le menu sélectionné n'existe pas.";
+        }
     }
 
+
     // =========================
-    // R2 : Validation des dates
+    // R2 : Dates correctes
     // =========================
 
     // Fonction pour vérifier une date au format AAAA-MM-JJ
     $dateValide = function ($date) {
+
         $objetDate = DateTimeImmutable::createFromFormat('!Y-m-d', $date);
 
         return $objetDate !== false
             && $objetDate->format('Y-m-d') === $date;
     };
 
-    // Vérifier le format des dates
-    if (!$dateValide($date_debut)) {
-        $erreurs[] = "La date de début est invalide.";
-    }
+    // Vérifier les dates seulement si R1 est valide
+    if (count($erreurs) === 0) {
 
-    if (!$dateValide($date_fin)) {
-        $erreurs[] = "La date de fin est invalide.";
-    }
+        // Vérifier la date de début
+        if (!$dateValide($date_debut)) {
 
-    if (!$dateValide($date_jour)) {
-        $erreurs[] = "La date de référence est invalide.";
-    }
+            $erreurs[] = "R2 : la date de début est invalide.";
 
-    // Comparer les dates si elles sont valides
-    if (
-        $dateValide($date_debut)
-        && $dateValide($date_fin)
-        && $dateValide($date_jour)
-    ) {
-
-        // La date de début ne doit pas être dans le passé
-        if ($date_debut < $date_jour) {
-            $erreurs[] = "La date de début ne peut pas être dans le passé.";
         }
 
-        // La date de fin doit être après ou égale à la date de début
-        if ($date_fin < $date_debut) {
-            $erreurs[] = "La date de fin doit être supérieure ou égale à la date de début.";
+        // Vérifier la date de fin
+        elseif (!$dateValide($date_fin)) {
+
+            $erreurs[] = "R2 : la date de fin est invalide.";
+
+        }
+
+        else {
+
+            // Vérifier que la fin n'est pas avant le début
+            if ($date_fin < $date_debut) {
+
+                $erreurs[] = "R2 : la date de fin ne peut pas être avant la date de début.";
+
+            } else {
+
+                // Calculer la durée de la réservation
+                $debut = new DateTimeImmutable($date_debut);
+                $fin = new DateTimeImmutable($date_fin);
+
+                $duree = $debut->diff($fin)->days + 1;
+
+                // Vérifier que la durée ne dépasse pas 5 jours
+                if ($duree > 5) {
+
+                    $erreurs[] = "R2 : la durée de réservation ne doit pas dépasser 5 jours.";
+
+                }
+            }
         }
     }
 
