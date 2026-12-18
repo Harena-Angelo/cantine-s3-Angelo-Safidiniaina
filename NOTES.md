@@ -2,12 +2,12 @@
 
 ## Le binôme
 
-| | Nom et prénom | Numéro d'étudiant | Identifiant GitHub ou GitLab |
-|---|---|---|---|
-| Étudiant A | | ETU | |
-| Étudiant B | | ETU | |
+|            | Nom et prénom                    | Numéro d'étudiant | Identifiant GitHub ou GitLab |
+| ---------- | -------------------------------- | ----------------- | ---------------------------- |
+| Étudiant A | BAKO Nomenjanahary Harena Angelo | ETU004962         | Harena-Angelo                |
+| Étudiant B | RANDRIANAIVOSOA Safidiniaina     | ETU004945         | safidiniaina-web             |
 
-Adresse du dépôt public : 
+Adresse du dépôt public : https://github.com/Harena-Angelo/cantine-s3-Angelo-Safidiniaina.git
 
 ---
 
