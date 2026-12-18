@@ -19,7 +19,7 @@
 | 2026-12-21 15:40 | T6 : création de la route `POST /annuler/@id` et application de R8                                | 3f63bd6        | À compléter                                                        | J'ai vérifié les conditions d'annulation et de remboursement avec Safidiniaina.                             |
 | 2026-12-21 16:10 | T6 : correction du refus d'annulation d'une réservation déjà commencée                            | 3f63bd6        | N2-17                                                              | J'ai corrigé la condition de refus pour une réservation déjà commencée.                                     |
 | 2026-12-21 16:30 | T7 : tests croisés du niveau 2 sur le code de Safidiniaina (R5 à R7)                              | 5a1319d        | À compléter                                                        | J'ai vérifié les calculs du montant, de la majoration, de la réduction et de l'arrondi.                     |
-| 2026-12-21 16:55 | T8 : finalisation des journaux, réponses dans `NOTES.md` et préparation de l'étiquette `niveau-2` |                | À compléter après vérification finale                              | J'ai relu le dépôt, les journaux et les réponses avec Safidiniaina.                                         |
+| 2026-12-21 16:55 | T8 : finalisation des journaux, réponses dans `NOTES.md` et préparation de l'étiquette `niveau-2` | 48bb59b        | À compléter après vérification finale                              | J'ai relu le dépôt, les journaux et les réponses avec Safidiniaina.                                         |
 
 ## Difficultés rencontrées
 
@@ -40,4 +40,3 @@ J'ai appris à appliquer les règles métier dans un ordre précis, à contrôle
 
 Les tests croisés m'ont également montré l'importance de vérifier le code d'un autre développeur.
 
-Enfin
